@@ -4,7 +4,7 @@
 
 Reverte uma unidade lógica de trabalho — uma feature, fase de deep-plan ou intervalo manual de commits — como uma operação única e limpa. Identifica todos os commits pertencentes a um track e os reverte em conjunto, preservando o histórico via `git revert`.
 
-Lê estado de `.parallel-dev-state.json`, `.deep-plan-state.json` e `/ship` para mapear features e commits automaticamente.
+Lê estado de `.parallel-dev-state.json`, `.deep-plan-state.json` e `/ship-local` para mapear features e commits automaticamente.
 
 ## Como invocar
 

@@ -29,9 +29,9 @@ allowed-tools:
 
 Orchestrate multi-feature architectural changes using parallel worktree agents. Designed for plans with N independent features that can be implemented simultaneously, then verified, reviewed, and shipped as a coherent batch.
 
-## Comparison to /ship
+## Comparison to /ship-local
 
-| Dimension   | /architect                                                       | /ship                                        |
+| Dimension   | /architect                                                       | /ship-local                                        |
 | ----------- | ---------------------------------------------------------------- | -------------------------------------------- |
 | Scope       | Multiple independent features                                    | Single feature end-to-end                    |
 | Parallelism | Yes (worktree per feature)                                       | No (sequential)                              |

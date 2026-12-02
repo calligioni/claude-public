@@ -168,7 +168,7 @@ Invoke the router (see `router.md`). Produces `phase-plan.md`:
   Est mins  : 10
   Est cost  : $2.40
   Success   : plan.md approved
-## Phase 5.2 — /ship
+## Phase 5.2 — /ship-local
   ...
 ```
 
@@ -184,7 +184,7 @@ Gate UX:
 ```
 Plan summary:
   1. /deep-plan — "dark mode toggle using Zustand persist"
-  2. /ship — resume-from-plan-md
+  2. /ship-local — resume-from-plan-md
   3. /verify + /qa-cycle
   4. /cpr — feat(dark-mode): implement toggle
   5. [no deploy]
@@ -205,7 +205,7 @@ Iterate `phase-plan.md`. For each sub-phase:
    - `--autonomous` → if the next N sub-phases have `parallel: true` and no shared files, dispatch all N in a single tool-call batch (parallel-first.md).
    - `--approve-at=<list>` → between gates, fan out per autonomous policy.
 3. **Invoke** via the Skill tool (preferred, same context) or Agent tool (fork, for parallel). Delegated skill inherits its own model tier from its SKILL.md.
-4. **Parse exit status** — STATUS line protocol (DONE / DONE_WITH_CONCERNS / NEEDS_CONTEXT / BLOCKED), per `/ship` v5.1.0.
+4. **Parse exit status** — STATUS line protocol (DONE / DONE_WITH_CONCERNS / NEEDS_CONTEXT / BLOCKED), per `/ship-local` v5.1.0.
 5. **Write** `phase-NN/summary.md` + update `state.json` + update `budget.json`.
 6. **Context check** — if orchestrator context ≥ 80%, write `handoff.md`, exit cleanly.
 
@@ -383,13 +383,13 @@ Token cost inputs: Anthropic pricing table cached at `~/.claude-setup/skills/orc
 
 Router pattern-matches these before firing the LLM classifier:
 
-1. **feature_build** → `/deep-plan` → `/ship` → `/verify` → `/cpr`
+1. **feature_build** → `/deep-plan` → `/ship-local` → `/verify` → `/cpr`
 2. **release** → `/review-changes` → `/verify` → `/cpr` → `/deploy-staging` (gated) → `/deploy-production` (gated)
-3. **complex_feature_with_research** → `/deep-research` → `/deep-plan` → `/ship` → `/verify` → `/cpr` → deploy chain
+3. **complex_feature_with_research** → `/deep-research` → `/deep-plan` → `/ship-local` → `/verify` → `/cpr` → deploy chain
 4. **parallel_batch** → `/architect` (in-place) or `/parallel-dev` (worktree) → `/verify` → `/cpr`
 5. **full_product** → `/cpo` (handles most internally) → deploy chain
 6. **audit** → `/cto` (swarm) → optional `/qa-fix` + ``
-7. **investigate_then_fix** → `/first-principles` → optional `/fulltest-skill` repro → `/deep-plan` → `/ship` → `/verify` → `/cpr`
+7. **investigate_then_fix** → `/first-principles` → optional `/fulltest-skill` repro → `/deep-plan` → `/ship-local` → `/verify` → `/cpr`
 
 Pattern-matchers live in `~/.claude-setup/skills/orchestrate/patterns.json`.
 

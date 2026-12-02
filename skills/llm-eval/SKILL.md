@@ -351,7 +351,7 @@ Only runs when the feature uses RAG (retrieval-augmented generation). Detect by 
 2. **Integration options:**
    - Add to `package.json` scripts: `"eval": "tsx .claude/eval/run-eval.ts"`
    - Add to CI: run evals on PRs that touch AI-related files
-   - Add to `/ship` Phase 5: run evals alongside QA for AI features
+   - Add to `/ship-local` Phase 5: run evals alongside QA for AI features
 
 3. **Regression detection:** Compare current eval scores against baseline. Flag if any judge's pass rate drops by >5%.
 

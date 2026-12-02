@@ -8,7 +8,7 @@
       "anti_triggers": ["research", "investigate", "deploy"],
       "chain": [
         { "skill": "deep-plan", "gate_hint": "hard" },
-        { "skill": "ship", "gate_hint": "none", "args_hint": "--resume-from-plan-md" },
+        { "skill": "ship-local", "gate_hint": "none", "args_hint": "--resume-from-plan-md" },
         { "skill": "verify", "gate_hint": "none" },
         { "skill": "cpr", "gate_hint": "none" }
       ]
@@ -31,7 +31,7 @@
       "chain": [
         { "skill": "deep-research", "gate_hint": "none" },
         { "skill": "deep-plan", "gate_hint": "hard" },
-        { "skill": "ship", "gate_hint": "none" },
+        { "skill": "ship-local", "gate_hint": "none" },
         { "skill": "verify", "gate_hint": "none" },
         { "skill": "qa-cycle", "gate_hint": "none" },
         { "skill": "cpr", "gate_hint": "none" }
@@ -73,7 +73,7 @@
         { "skill": "first-principles", "gate_hint": "none" },
         { "skill": "fulltest-skill", "gate_hint": "none", "condition": "browser-reproducible" },
         { "skill": "deep-plan", "gate_hint": "hard" },
-        { "skill": "ship", "gate_hint": "none" },
+        { "skill": "ship-local", "gate_hint": "none" },
         { "skill": "verify", "gate_hint": "none" },
         { "skill": "", "gate_hint": "none" },
         { "skill": "cpr", "gate_hint": "none" }

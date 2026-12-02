@@ -403,7 +403,7 @@
     },
     {
       "name": "revert-track",
-      "description": "Revert a logical unit of work (feature, phase, track) via related commits. Reads state from /parallel-dev, /deep-plan, /ship. Triggers on: revert track, revert feature, undo feature, revert phase, undo last deep-plan.",
+      "description": "Revert a logical unit of work (feature, phase, track) via related commits. Reads state from /parallel-dev, /deep-plan, /ship-local. Triggers on: revert track, revert feature, undo feature, revert phase, undo last deep-plan.",
       "model": "sonnet",
       "effort": "medium",
       "argument_hint": "<feature-id | 'last' | commit-range>"
@@ -451,8 +451,8 @@
       "argument_hint": ""
     },
     {
-      "name": "ship",
-      "description": "End-to-end feature shipping: spec \u2192 plan \u2192 swarm implement \u2192 QA \u2192 fix \u2192 docs. Resumable. Triggers on: ship, ship feature, build and ship, full cycle, end to end, /ship.",
+      "name": "ship-local",
+      "description": "End-to-end feature shipping: spec \u2192 plan \u2192 swarm implement \u2192 QA \u2192 fix \u2192 docs. Resumable. Triggers on: ship-local, ship feature, build and ship, full cycle, end to end, /ship-local.",
       "model": "opus",
       "effort": "high",
       "argument_hint": "<feature description, sprint plan, or --resume>"

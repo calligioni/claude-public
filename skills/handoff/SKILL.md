@@ -171,7 +171,7 @@ Do not invoke `/clear` yourself. The user decides.
 - Ask before creating a new plan doc
 - Confirm the commit message before pushing
 
-### agent-spawned (called from another skill, e.g., `/ship` or `/deep-plan` auto-checkpoint)
+### agent-spawned (called from another skill, e.g., `/ship-local` or `/deep-plan` auto-checkpoint)
 
 - Emit resume block as structured text only — no preamble
 - Never ask — fail fast if plan doc is ambiguous
