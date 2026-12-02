@@ -507,6 +507,18 @@ end;
 
 ---
 
+## Grids filhas em abas do M form — fdr auxiliar (TMxFormDataRepository2000)
+
+Quando um M form tem abas com grids de tabelas filhas e toolbar própria (Inserir/Abrir/Excluir), cada aba usa um `TMxFormDataRepository2000` auxiliar. **Três requisitos obrigatórios** — sem qualquer um deles o botão não faz nada:
+
+1. **DFM — coleção `Actions`**: cada item liga `Action` (mxAcInsert/mxAcUpdate/mxAcDelete) ao `Button` (TTBXItem da toolbar da aba). `Items` com `FormClassName`/`FormCaption`/`DataSource` da filha. Adicionar também os `DisableReasons` padrão (Insert: EditingDataSet; Update/Delete: EmptyDataSet + EditingDataSet).
+2. **DFM — `OnExecAction`**: o fdr NÃO executa nada sozinho; ele dispara `OnExecAction` no clique. Apontar para um handler do form que despacha por `ActionInfo.Action` (referência: `IntManutencaoPage.DoFdrAuxExec*Action` — Insert = `Append` + propaga FK do pai + `SpecialFunctions.CreateFormMan`; Update = `CreateFormMan` com `TIntParamsManutencao` (`MxMan_DataSetMan`, `MxMan_Action`); Delete = `TMxDialogs.Question` + `Delete`).
+3. **Runtime — `CreatePopupsMenu`**: é este método que faz o hook `Button.OnClick := PopUpItemClick` internamente. `TFrmIntManutencao` (IntBase) só chama para o `fdrMain`; **fdrs auxiliares precisam da chamada explícita no `DoCreate`** (`fdrXxx.CreatePopupsMenu;`). As bases `TFrmIntManutencaoPage`/`Batch` fazem isso automaticamente (Page faz loop por todos os `TMxFormDataRepository2000` do form) — herdando de `TFrmIntManutencao` pura, a chamada é por sua conta.
+
+`TIntParamsManutencao` está em `InterfaceUtils`; `TMxDialogs` em `MxUtils`; `SpecialFunctions` é property herdada de `TFrmIntBase`. Fonte do componente: `C:\delphi\Componentes\MxLib\MxFormDataRepository2000.pas`.
+
+---
+
 ## Padrão completo do P form (pesquisa)
 
 ### Variante simples — DataSet direto no form (ex: ADMCAD_FERIAD_P)
@@ -779,3 +791,84 @@ No tipo `TFrmABACOS_MENU`, na seção `published`:
 ```pascal
 procedure mni{Mod}Cad{Ent}Click(Sender: TObject);
 ```
+
+---
+
+## Impressão de etiquetas e documentos — fila TGEN_SRVIMP
+
+Fluxo do Delphi até a fila de impressão:
+
+```
+form  ->  TKCDs.DoDataRowToXML   (monta 1 XML por etiqueta, a partir dos registros marcados)
+      ->  TKCDs.DoEnviarFilaImpressao  (IntEspecial.pas)
+      ->  dbo.PGEN_C_SRVIMP           -> TGEN_SRVIMP
+```
+
+`DoEnviarFilaImpressao(pTipo, CodigoRegistro, XmlDataSetRow, pCodigoTemplate, pCodigoTipoEtiqueta,
+pCodigoImpressora, pQtdImpressoes, pMsgLog)` resolve `@pUSUS_COD` com
+`FrmIntMainDTM.SpecialFunctions.Mx_GetSysUserCod` e `@pAGTT_COD` com `Mx_GetAgenteId`.
+
+`TTipoImpressao` (IntEspecial.pas): `timpDANFE, timpCartaCorrecao, timpEtiqueta, timpRelSeparacao,
+timpEtiquetaML, timpEtiquetaUPS, timpInvoiceUPS, timpBoletoBancario, timpReportPDF, timpNaoDefinido,
+timpPreviewDanfe, timpPrevireCCe, timpPreviewHtml, timpCartaoPresente, timpEnvelopeCartao, timpFoto,
+timpAbrirUrl`. **Não existe tipo próprio para DANFE Simplificado** — ele é impresso como `timpEtiqueta`
+com o layout de `TGEN_TRANSP.ETQT_COD_IMPDANSIM`.
+
+### Onde ficam layout e impressora
+
+| Documento | Layout | Impressora |
+|---|---|---|
+| Etiqueta de Transporte | `TCOM_SERENT.ETQT_COD` -> `TGEN_ETQTER` | `TGEN_ETQTER.IMPR_COD` (cadastro `ADMCAD_IMPRES_M` / `TGEN_IMPRES`) |
+| DANFE Simplificado | `TGEN_TRANSP.ETQT_COD_IMPDANSIM` | `TCOM_CXAATA.CXAA_COD_IMPDANSIM` (terminal/caixa) |
+| DANFE A4 | `TGEN_TEMIMP` (`TEMI_CHR_TIP='1'`) | `TCOM_CXAATA.IMPR_COD` |
+
+`TGEN_ETQTER` traz `ETQT_COD, ETQT_NOM, IMPR_COD, TAGG_COD, TEMI_COD, ETQT_QTT_REG, ETQT_COD_IMGIMP`.
+
+### Impressão automática pós-autorização da NF-e
+
+`dbo.PGEN_P_CXAFATIMP(@pNOTF_COD, @pUSUS_COD, @pFATEXT_CHR_SN, @pREIMPETQ_CHR_SN)` agrupa tudo que é
+disparado pela autorização da nota: boleto pós-faturamento, DANFE Simplificado (etiqueta) e DANFE A4.
+Chamada por `PGEN_P_NFECFMAUT`, `PFAT_P_FATEXT`, `pGravarRespostaRemessa`, `PCOM_P_VOLETQSMT` e
+`GOVEXP_NFEGER_L`. Reutilizá-la evita duplicar a resolução de layout/impressora no Delphi.
+
+**Atenção**: `PGOV_P_NFEENVRET` também chama `PGEN_C_SRVIMP`, mas apenas para a **CC-e** — não é o
+ponto da impressão automática de etiquetas.
+
+### Bifurcação Cloud x On-premise
+
+`GENIMP_ETQTER_P.PAS` decide o caminho por
+`HabilitarConexaoRemota` **e** `Mx_GetAgenteId > 0` **e** tag `MODADM-CFG-EMP-IMPPAD = 'N'`:
+enfileira via `DoEnviarFilaImpressao`; caso contrário imprime direto por
+`TKCDisplay.ImprimirEtiquetas`. Alterações no fluxo de impressão precisam cobrir os dois caminhos.
+
+---
+
+## Parâmetros por empresa/interface — tags de integração
+
+Não criar coluna nem tela nova para um parâmetro de comportamento: o padrão é uma **tag de interface**.
+
+- Leitura no SQL: `ISNULL(dbo.FRPL_S_TAGCHR(@vINTF_COD, 'MINHA_TAG'), 'S') = 'S'`
+- Cadastro: bloco `SET @vTAG` + `PRPL_C_TAGINT` + `PRPL_C_TAGOPCDEL` + `PRPL_C_TAGOPC` (uma por opção)
+  em `PRPL_C_INTCFG{XXX}.SQL` — para NF-e são **três** arquivos a manter em simetria:
+  `PRPL_C_INTCFGNFE.SQL`, `PRPL_C_INTCFGNF3.SQL`, `PRPL_C_INTCFGNF4.SQL` (todos `@pINTG_COD = 9`).
+- Valor default por interface: linha na lista `INSERT @vIntCfg (TAGI_TAG, INTC_CHR_SN_EXICFG, ...)`.
+- As SPs recebem `@pINTF_COD` e são disparadas pelo mapeamento
+  `dbo.FRPL_M_TIPINTALL().ProcedureConfiguracoes` (join por `TINT_INTFAC.INTF_COD_TIP = Codigo`).
+- Para aplicar em bases existentes: cursor sobre `TINT_INTFAC` + `EXEC sp_executesql` da SP de config
+  (idempotente — `PRPL_C_TAGINT`/`PRPL_C_TAGOPC` fazem upsert). Exemplo: `Scripts/BackOffice/Chamados/DEVOPS-94578.sql`.
+
+---
+
+## Status e cancelamento de pedido de saída (TCOM_PEDSAI)
+
+- **Pedido cancelado** = `TCOM_PEDSAI.PEDS_DAT_CAN IS NOT NULL`. Idioma consagrado no repo:
+  `PEDS_CHR_CAN = (CASE WHEN (A.PEDS_DAT_CAN IS NOT NULL) THEN 'S' ELSE 'N' END)`.
+  `PCOM_P_PDSCANPED` grava `PEDS_DAT_CAN` e status **12 (Cancelado)**.
+- **`TCOM_STAPDS.STAP_CHR_SN_CAN` NÃO significa "está cancelado"** — significa "o status **permite**
+  cancelamento". `STAP_CHR_SN_CAN = 'N'` gera *"STATUS DO PEDIDO NÃO PERMITE O CANCELAMENTO"*.
+  Usar `PEDS_DAT_CAN` para detectar cancelamento.
+- Onde o Unitizador/rastreio de volume é gravado: `TCOM_VOLPDS.VOLP_NRE_OBJSHP` (aba Volumes
+  Transportados). Anotações do pedido: `TCOM_PDSANO.PDSA_TXT` (aba Anotações, texto livre).
+- Filtro por empresa em pedido: `TCOM_PEDSAI.UNIN_COD` -> `TGEN_UNINEG.EMPR_COD`.
+  Em `TMxDataSet`, usar `BeforeOpen = SetEmpresaBeforeOpen` + `ParamData` com `EMPR_COD`
+  (`TMxDataSet` descende de `TQuery`, por isso o cast do handler funciona).

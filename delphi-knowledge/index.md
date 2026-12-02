@@ -30,19 +30,22 @@ Sempre que uma correção nova for ensinada pelo usuário, atualizar o arquivo c
 - [uses-format.md](uses-format.md) — uma unit por linha, agrupamento por namespace
 
 ## Build
-- [build-msbuild.md](build-msbuild.md) — MSBuild, plataforma, configuração, log
+- [build-msbuild.md](build-msbuild.md) — MSBuild, plataforma, configuração, log (atualizado 2026-08-21: receita real de compilar/validar unit no Delphi 5 com dcc32 + search path do registro; -I obrigatório, -R quebra)
+
+## Teste de tela fim-a-fim (ABACOS.exe)
+- [gui-test-abacos.md](gui-test-abacos.md) — build do exe no worktree (delphi32 -ns -m), Abacos.lic/alias BDE dinâmico, login KPL.ROOT com senha diária, automação GUI (screenshots + SendKeys/clique); skill `/testar-tela-kpl` (criado 2026-08-31)
 
 ## Eventos de UI
 - [ui-events.md](ui-events.md) — associação evento .dfm/.fmx ↔ método .pas
 
 ## Erros recorrentes
-- [error-patterns.md](error-patterns.md) — registro acumulativo de erros corrigidos
+- [error-patterns.md](error-patterns.md) — registro acumulativo de erros corrigidos (atualizado 2026-08-21: substituição cega de acentos corrompe identificadores Pascal; DoDataRowToXML percorre o dataset; ListChecked deduplica por substring; ENTER bloqueado por CodigoExternoKeyPressPesquisa)
 
 ## Estilo de código
 - [style-guide.md](style-guide.md) — nomenclatura e formatação
 
 ## Padrões KPL (Delphi 5 VCL)
-- [kpl-patterns.md](kpl-patterns.md) — padrões específicos do projeto KPL/Abacos
+- [kpl-patterns.md](kpl-patterns.md) — padrões específicos do projeto KPL/Abacos (atualizado 2026-08-06: fila de impressão TGEN_SRVIMP/PGEN_P_CXAFATIMP, tags de interface por empresa, cancelamento de pedido)
 
 ## SQL Server — KPL/Abacos
 - [sqlserver-patterns.md](sqlserver-patterns.md) — naming, DT_ types, SP template, utilitários (PGEN_P_*, FGEN_S_GETDATE)

@@ -1,0 +1,138 @@
+---
+name: loopDevKPL
+description: Roda o loop de desenvolvimento KPL de um conjunto de work items (sprint/quadro do DevOps) — monta a fila, corrige no Cloud e no OnPremise, testa nas bases locais, finaliza cada WI no DevOps e fecha os PRs na baseline. Uso: /loopDevKPL <sprint/quadro ou lista de WIs> [--analise | --exec]
+---
+
+# Loop de desenvolvimento KPL
+
+Esteira de ponta a ponta de uma leva de work items. Duas fases: **análise** (planos + perguntas, sem tocar em nada)
+e **execução** (corrigir, testar, finalizar, fechar PRs). Cada fase é retomável: o estado vive no arquivo do loop,
+não na conversa — depois de um `/clear` ou de uma compactação, basta reler `planos/LOOP_<ID>.md` e continuar.
+
+Skills usadas dentro do loop: `/testar-kpl` (build + teste) e `/finalizar-atividade-kpl` (DevOps).
+
+## Argumentos
+- `/loopDevKPL Sustentação Sprint 3` ou `/loopDevKPL Features Sprint 3` → monta a fila pelo quadro/sprint.
+- `/loopDevKPL 93601 96663 99445` → fila só com esses WIs.
+- `--analise` → só a fase 1. `--exec` → pula para a fase 2 (planos já existem). Sem flag: pergunta.
+
+## Constantes
+- Org `onclickbr`. Work items no projeto **"Onclick - Produtos"** (`Onclick%20-%20Produtos`).
+  Quadros: `Onclick - Produtos\Onclick - Sustentacao\Sprint N` e `Onclick - Produtos\Onclick - Features\Sprint N`.
+  Sprint atual do quadro: `GET .../Onclick%20-%20Produtos/<Team>/_apis/work/teamsettings/iterations?$timeframe=current`
+  (times: `Onclick%20-%20Sustentacao%20Team`, `Onclick%20-%20Features%20Team`).
+- Repos: **Cloud** `F:\DEV\adriano.calligioni\KPL` (repoId `0b67e1f6-21ee-482a-98f3-2a99787266f3`),
+  **OnPremise** `F:\DEV\adriano.calligioni\KPLOnPremise` (repoId `8e38e17b-99ba-4144-b907-bc11018c6229`).
+  Branches nascem da `baseline`; PR → `baseline`, título `[SPRINT N] <branch>`.
+- Worktrees em `F:\DEV\adriano.calligioni\wt\<WI>_cloud` e `<WI>_on`.
+- **PAT**: pedir ao usuário na conversa. **Nunca gravar em disco nem na memória.**
+
+## Regras invioláveis (valem nas duas fases)
+1. **Base de cliente é SOMENTE LEITURA.** Só `SELECT`, sempre com `SET NOCOUNT ON; SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;`.
+   Nada de INSERT/UPDATE/DELETE/EXEC/DDL/XEvents/`-i`. Análise de performance em produção: **só DMVs e plano em cache**
+   (uma consulta de comparação queimou 55 s de CPU na produção em 05/10/2026).
+2. **Teste só em base local** `.\DESENV`: ON = `ABACOS`, Cloud = `ABACOS_344B79D`. Fixture com `BEGIN TRAN`/`ROLLBACK` e limpeza.
+3. **Alteração de tela = abrir a tela no exe** e evidenciar com screenshot. Compilar não basta.
+4. **Reimplementar em cada repo**, nunca copiar arquivo de um para o outro (Cloud e ON divergem).
+5. **SQL é ISO-8859-1 (CRLF)** — conferir `file --mime-encoding` antes e depois; editar com `sed`/python bytes, nunca Edit/Write.
+   `.cs` é UTF-8 com BOM.
+6. **Nunca** alterar os projetos descontinuados (`Webservices/ERP/`, `ExportacaoDados/`, `ExportacaoDados_unificado/`).
+7. **Nunca** commitar ajuste de versão do `IntMainDtm` nem artefato de build (`.dcu`, exe, bin/obj).
+8. **Script para produção**: eu preparo, quem executa é o processo oficial. Entregar travado no banco (`USE` + guarda) e idempotente.
+
+---
+
+# FASE 1 — Análise (sem alterar nada)
+
+### 1.1 Montar a fila
+Pelo WIQL, os itens do quadro/sprint atribuídos ao usuário, fora de Done/Removed/Closed.
+Mostrar a lista ao usuário **antes de seguir** e perguntar o que tirar. Conferir contra o print do quadro quando ele mandar um —
+WI que voltou para sprint anterior não aparece no quadro atual e sai da fila.
+
+### 1.2 Dossiês
+Um `planos/<loop>/dossies/NN_<WI>.md` por item: todos os campos, descrição/repro/critério de aceite em texto,
+comentários em ordem, relações, e os anexos baixados em `dossies/anexos/`. Ler também os WIs **pai/filho e os citados**
+nos comentários (um "já foi feito no WI X" muda o veredito).
+**Dossiê tem dado de cliente: não commitar.**
+
+### 1.3 Instruções da rodada
+Gerar `planos/<loop>/_INSTRUCOES_ANALISE.md` com: fontes, regras de banco, formato de saída e as particularidades da leva
+(ex.: PBI pede desenho de solução e regras de negócio em aberto; Bug pede causa raiz).
+
+### 1.4 Rodar um agente por item, em paralelo
+Cada agente: só leitura, gera `planos/<loop>/NN_<WI>_plano.md` no formato
+**Entendimento → Evidências e causa (com `arquivo:linha` nos 2 repos) → Plano de correção → Plano de teste → Perguntas → Riscos**,
+e responde com veredito, estimativa revisada e perguntas.
+Vereditos: `CÓDIGO (Cloud+ON | só Cloud | só ON)`, `SEM CÓDIGO`, `DEPENDE`.
+Sempre conferir se a correção **já está na baseline** (outro WI pode ter resolvido) antes de planejar código.
+
+### 1.5 Consolidar
+- `planos/<loop>/00_RESUMO_E_PERGUNTAS.md`: placar (veredito, horas WI → revisada, observação-chave) + achados que afetam outros itens.
+- `planos/<loop>/RESPOSTAS_LOOP.md`: **o arquivo que o usuário preenche.** Cada pergunta em linguagem de negócio:
+  situação em 2-4 linhas → opções A/B/C → recomendação com o porquê → linha `RESPOSTA:` em branco.
+  Nada de jargão sem explicação. No chat, entregar só o resumo e apontar o arquivo.
+
+---
+
+# FASE 2 — Execução
+
+### 2.0 Preparar
+1. Ler as respostas e aplicar nos planos. Em branco ou "não sei" → segue a recomendação e **registra como pendência**.
+2. Pedir o PAT, se não houver.
+3. Criar `planos/LOOP_<ID>.md`: fila com uma linha por item (WI, tipo, quadro/sprint, estado, h, ticket, cliente,
+   descrição, **status no loop**, branch ON, branch Cloud, PRs), o processo, as decisões do usuário e os gotchas.
+   **Esse arquivo é atualizado a cada item** — é o que permite retomar o loop.
+4. `git fetch` nos 2 repos; registrar o commit da `baseline` de cada um e conferir se master e baseline batem.
+5. **Fechar primeiro os itens sem código** (SEM CÓDIGO / já na baseline): campo técnico, comentário ao Renan, task, estado.
+
+### 2.1 Por item com código
+1. **Worktree + branch** da `baseline` nos repos que o plano indicar:
+   `KPL_Feature|Fix_<Descricao>_CLOUD|ON_<WI>`.
+2. **Implementar** conforme o plano. Delphi: ler `.pas` **e** `.dfm` juntos e a base em `~/.claude/delphi-knowledge/index.md`.
+   Mudança de proc com parâmetro novo: **conferir todos os chamadores** e manter o comportamento antigo quando o parâmetro não vier (default).
+3. **Testar com `/testar-kpl`**: banco (T1..Tn + regressão), tela (abrir no exe, screenshots), service (xAbacosService console),
+   WS (IIS Express local). Confirmar o efeito **no banco**, não só o visual.
+4. **Mostrar ao usuário** o que mudou e as evidências antes de finalizar.
+5. **`/finalizar-atividade-kpl`**: push, branch no WI, PR → baseline `[SPRINT N]`, campo técnico, comentário ao Renan,
+   task de horas em Done, **Effort no PBI/Bug** se estiver vazio, WI na sprint corrente.
+6. **Atualizar `planos/LOOP_<ID>.md`** e passar ao próximo.
+
+### 2.2 Fechamento da leva (só quando o usuário mandar)
+1. Completar os PRs na `baseline`: **Cloud primeiro, depois ON**, um a um, resolvendo conflito. `transitionWorkItems=false`.
+2. Levar `baseline` → `master` nos 2 repos e conferir que o conteúdo ficou igual.
+3. Limpar os worktrees dos PRs fechados.
+4. Conferir que todo WI terminou no nome do usuário, na sprint certa e no estado combinado.
+
+---
+
+## Quando parar e chamar o usuário
+- Decisão não respondida no arquivo de respostas.
+- Item marcado `DEPENDE` cujo bloqueio não foi resolvido (ex.: cliente não respondeu) — **não começar**.
+- Qualquer escrita em base de cliente ou deploy.
+- Correção que estourar muito a estimativa — avisar antes de seguir.
+- Conflito de PR que exija decisão de negócio.
+
+## Gotchas acumulados
+- **Compilar o Delphi**: `scratchpad/compila-wt.js <wt> [build rev]` (dcc32 do kpl-devops, `-Q` obrigatório — a saída
+  detalhada estoura access violation no Cloud). ~45 s, sem IDE.
+- Exe compilado do worktree nasce com versão 0/0; a base local está em 106/94 (ON) — ajustar `FAbacosBuild/Revisao`
+  **só localmente** antes do build e reverter depois.
+- **GUI**: formulário modal só recebe teclado quando a janela é ativada pelo título dele; sempre `-ActivatePid`;
+  itens de menu abrem com **duplo clique**; combo DevExpress precisa dos 2 cliques na mesma ativação.
+- **Task do WI**: reusar a filha que já existir (não criar outra); `Custom.Reprova` é obrigatório;
+  `RemainingWork` tem de ficar vazio no Done; `Horasefetivas` é exigido para mover para Done.
+- **Effort fica no Bug/PBI**, não na Task — sempre preencher se estiver vazio.
+- **`workItemRefs` no POST do PR já cria o link** — não adicionar `ArtifactLink` de PR depois (o PATCH é atômico e falha inteiro).
+- Git Bash `sed` normaliza CRLF→LF: restaurar com `sed 's/$/\r/'` e validar com `git ls-files --eol` = `w/crlf`.
+- `sqlcmd` com path do scratchpad falha: copiar para path simples e usar `MSYS_NO_PATHCONV=1`.
+- Assertiva em mensagem de erro do KPL tem de ser acento-insensível (`COLLATE Latin1_General_CI_AI`).
+- Chamar proc com assinatura errada dá **falso PASSOU** ("is not a parameter for procedure" satisfaz um "não deu o erro X") —
+  conferir `sys.parameters` antes.
+
+## Checklist final da leva
+- [ ] Todos os itens com status final em `planos/LOOP_<ID>.md`
+- [ ] PRs completados na baseline (Cloud e ON), sem conflito pendente
+- [ ] baseline → master nos 2 repos, conteúdo igual
+- [ ] Worktrees limpos
+- [ ] WIs no nome do usuário, na sprint certa, no estado combinado, com Effort e task em Done
+- [ ] Pendências (itens adiados, respostas "não sei", scripts aguardando deploy) listadas no arquivo do loop
